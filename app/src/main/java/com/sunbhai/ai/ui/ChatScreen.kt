@@ -1,3 +1,4 @@
+
 package com.sunbhai.ai.ui
 
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sunbhai.ai.data.GeminiApiClient
 import com.sunbhai.ai.ui.theme.*
 
 data class ChatMessage(
@@ -30,9 +32,14 @@ data class ChatMessage(
 @Composable
 fun ChatScreen() {
     var inputText by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
+
     val messages = remember {
         mutableStateListOf(
-            ChatMessage("नमस्ते भाई! मैं SUN BHAI हूँ। बताओ आज क्या मदद करूँ?", isUser = false)
+            ChatMessage(
+                "नमस्ते भाई! मैं SUN BHAI हूँ। बताओ आज क्या मदद करूँ?",
+                isUser = false
+            )
         )
     }
 
@@ -43,7 +50,6 @@ fun ChatScreen() {
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // Top Futuristic Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -61,11 +67,12 @@ fun ChatScreen() {
                     letterSpacing = 1.5.sp
                 )
                 Text(
-                    text = "● Online • Ready to assist",
+                    text = if (isLoading) "● Thinking..." else "● Online • Ready to assist",
                     color = TextSecondary,
                     fontSize = 12.sp
                 )
             }
+
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -75,11 +82,15 @@ fun ChatScreen() {
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text("SB", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    "SB",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
             }
         }
 
-        // Chat Messages List
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
@@ -93,7 +104,6 @@ fun ChatScreen() {
             }
         }
 
-        // Bottom Input Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -104,7 +114,12 @@ fun ChatScreen() {
             OutlinedTextField(
                 value = inputText,
                 onValueChange = { inputText = it },
-                placeholder = { Text("Sun Bhai से कुछ पूछो...", color = TextSecondary) },
+                placeholder = {
+                    Text(
+                        "Sun Bhai से कुछ पूछो...",
+                        color = TextSecondary
+                    )
+                },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(24.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -118,29 +133,52 @@ fun ChatScreen() {
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            // Voice Button (अगले चरण में VoiceManager से जुड़ेगा)
             IconButton(
                 onClick = {
-                    messages.add(ChatMessage("🎤 Voice सुनने की सुविधा अगले स्टेप में जुड़ेगी!", isUser = false))
+                    messages.add(
+                        ChatMessage(
+                            "🎤 Voice सुविधा अगले चरण में जुड़ेगी!",
+                            false
+                        )
+                    )
                 },
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
                     .background(NeonPurple)
             ) {
-                Icon(Icons.Default.Mic, contentDescription = "Voice", tint = Color.White)
+                Icon(
+                    Icons.Default.Mic,
+                    contentDescription = "Voice",
+                    tint = Color.White
+                )
             }
 
             Spacer(modifier = Modifier.width(6.dp))
 
-            // Send Button
             IconButton(
+                enabled = !isLoading,
                 onClick = {
                     val trimmed = inputText.trim()
+
                     if (trimmed.isNotEmpty()) {
-                        messages.add(ChatMessage(trimmed, isUser = true))
-                        messages.add(ChatMessage("समझ गया भाई! (Gemini API अगले स्टेप में कनेक्ट होगा)", isUser = false))
+                        messages.add(ChatMessage(trimmed, true))
                         inputText = ""
+                        isLoading = true
+
+                        GeminiApiClient.sendMessage(
+                            message = trimmed,
+                            onSuccess = { answer ->
+                                messages.add(ChatMessage(answer, false))
+                                isLoading = false
+                            },
+                            onError = { error ->
+                                messages.add(
+                                    ChatMessage("माफ करना भाई, Error: $error", false)
+                                )
+                                isLoading = false
+                            }
+                        )
                     }
                 },
                 modifier = Modifier
@@ -148,7 +186,11 @@ fun ChatScreen() {
                     .clip(CircleShape)
                     .background(NeonCyan)
             ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.Black)
+                Icon(
+                    Icons.AutoMirrored.Filled.Send,
+                    contentDescription = "Send",
+                    tint = Color.Black
+                )
             }
         }
     }
@@ -158,7 +200,8 @@ fun ChatScreen() {
 fun MessageBubble(message: ChatMessage) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (message.isUser) Arrangement.End else Arrangement.Start
+        horizontalArrangement = if (message.isUser)
+            Arrangement.End else Arrangement.Start
     ) {
         Box(
             modifier = Modifier
@@ -171,10 +214,14 @@ fun MessageBubble(message: ChatMessage) {
                         bottomEnd = if (message.isUser) 4.dp else 18.dp
                     )
                 )
-                .background(if (message.isUser) NeonPurple else SurfaceCard)
+                .background(
+                    if (message.isUser) NeonPurple else SurfaceCard
+                )
                 .border(
                     width = 1.dp,
-                    color = if (message.isUser) Color.Transparent else NeonCyan.copy(alpha = 0.3f),
+                    color = if (message.isUser)
+                        Color.Transparent
+                    else NeonCyan.copy(alpha = 0.3f),
                     shape = RoundedCornerShape(
                         topStart = 18.dp,
                         topEnd = 18.dp,
